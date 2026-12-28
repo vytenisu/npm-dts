@@ -486,27 +486,27 @@ export class Generator extends Cli {
     line: string,
     moduleName: string,
   ) {
-    const matches = line.match(regexp)
+    return line.replace(regexp, (match, prefix, specifier, suffix) => {
+      if (!specifier.startsWith('.')) {
+        return match
+      }
 
-    if (matches && matches[2].startsWith('.')) {
-      const relativePath = `../${matches[2]}`
-
-      let resolvedModule = resolve(moduleName, relativePath)
-
-      resolvedModule = this.convertPathToModule(resolvedModule, {
+      const path = resolve(moduleName, `../${specifier}`)
+      let resolvedModule = this.convertPathToModule(path, {
         rootType: IBasePathType.cwd,
         noPrefix: true,
         noExtensionRemoval: true,
       })
 
       if (!this.moduleExists(resolvedModule)) {
-        resolvedModule += '/index'
+        const extensionless = resolvedModule.replace(/\.js$/, '')
+        resolvedModule = this.moduleExists(extensionless)
+          ? extensionless
+          : `${resolvedModule}/index`
       }
 
-      line = line.replace(regexp, `$1${resolvedModule}$3`)
-    }
-
-    return line
+      return prefix + resolvedModule + suffix
+    })
   }
 
   /**
@@ -529,7 +529,7 @@ export class Generator extends Cli {
       )
 
       line = this.resolveImportSourcesAtLine(
-        /(import\(['"])([^'"]+)(['"]\))/,
+        /(import\(['"])([^'"]+)(['"]\))/g,
         line,
         moduleName,
       )
@@ -556,7 +556,7 @@ export class Generator extends Cli {
     const sourceParts: string[] = []
 
     Object.entries(typings).forEach(([moduleName, fileSource]) => {
-      fileSource = fileSource.replace(/declare /g, '')
+      fileSource = fileSource.replace(/^([ \t]*(?:export )?)declare /gm, '$1')
       fileSource = this.resolveImportSources(fileSource, moduleName)
       sourceParts.push(
         `declare module '${moduleName}' {\n${(fileSource as string).replace(

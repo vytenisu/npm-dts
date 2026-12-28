@@ -144,6 +144,19 @@ describe('Default behavior', () => {
     ).toBeTruthy()
   })
 
+  it('resolves .js specifiers to the corresponding declaration', () => {
+    expect(source).toContain("export * from 'test-default/test/sources/default/src/b'")
+  })
+
+  it('resolves every import type on the same line', () => {
+    const prefix = 'test-default/test/sources/default/src'
+    expect(source).toContain(`import('${prefix}/a').A, import('${prefix}/b').B`)
+  })
+
+  it('preserves declare in literal types', () => {
+    expect(source).toContain("type Literal = 'declare x' | 'y'")
+  })
+
   it('exports main NPM package module', () => {
     expect(source.includes("declare module 'test-default'")).toBeTruthy()
     expect(jsSource.includes("declare module 'test-js'")).toBeTruthy()
